@@ -521,7 +521,7 @@ def fetch_decals_sources(search_pos, search_rad, cat_cols, calc_host_props, rele
     calc_host_props : list
         Properties to calculate internally for each host ('offset', 'redshift', 'absmag').
     release : str
-        Data release of the catalog; can be 'dr9' or 'dr10'.
+        Data release of the catalog; can be 'dr9', 'dr10' or 'dr11'.
 
     Returns
     -------
@@ -529,8 +529,11 @@ def fetch_decals_sources(search_pos, search_rad, cat_cols, calc_host_props, rele
         Dataframe containing the retrieved sources.
 
     """
-    if release not in ["dr9", "dr10"]:
-        raise ValueError(f"Invalid DECaLS version '{release}'. Please choose 'dr9' or 'dr10'.")
+    if release not in ["dr9", "dr10", "dr11"]:
+        raise ValueError(f"Invalid DECaLS version '{release}'. Please choose 'dr9', 'dr10' or 'dr11'.")
+
+    # the unique object ID is named 'ls_id' through dr10 and 'ls_id_dr11' in dr11
+    id_col = "ls_id_dr11" if release == "dr11" else "ls_id"
 
     if search_rad is None:
         search_rad = Angle(60 * u.arcsec)
@@ -539,7 +542,7 @@ def fetch_decals_sources(search_pos, search_rad, cat_cols, calc_host_props, rele
 
     result = qC.query(
         sql=f"""SELECT
-        t.ls_id,
+        t.{id_col} AS ls_id,
         t.shape_r,
         t.shape_r_ivar,
         t.shape_e1,
@@ -569,7 +572,7 @@ def fetch_decals_sources(search_pos, search_rad, cat_cols, calc_host_props, rele
     INNER JOIN
         ls_{release}.photo_z pz
     ON
-        t.ls_id= pz.ls_id
+        t.{id_col} = pz.{id_col}
     WHERE
         q3c_radial_query(t.ra, t.dec, {search_pos.ra.deg:.5f}, {search_pos.dec.deg:.5f}, {rad_deg})
     AND (t.nobs_r > 0) AND (t.dered_flux_r > 0) AND (t.snr_r > 0)
@@ -1028,7 +1031,7 @@ class GalaxyCatalog:
     n_samples : int
         The number of samples used for probabilistic host association calculations.
     release : str or None
-        The version or data release of the catalog (e.g., 'dr1/dr2' for pan-starrs; 'dr9/dr100' for decals).
+        The version or data release of the catalog (e.g., 'dr1/dr2' for pan-starrs; 'dr9/dr10/dr11' for decals).
         Can be None if not applicable.
     shred_cut : bool
         A flag indicating whether to automatically remove likely source shreds (duplicate detections)
@@ -2722,7 +2725,7 @@ def build_decals_candidates(transient,
     shred_cut : boolean
         If True, removes likely source shreds associated with the same candidate galaxy.
     release : str
-        Can be 'dr9' or 'dr10'.
+        Can be 'dr9', 'dr10' or 'dr11'.
 
     Returns
     -------
